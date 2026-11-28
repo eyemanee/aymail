@@ -2,6 +2,7 @@ import { ImapFlow } from 'imapflow';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { simpleParser } from 'mailparser';
+import { decodeBody, findTextPart, htmlToText, makePreview } from './preview.js';
 
 function notFound(msg = 'Message not found') {
   const e = new Error(msg);
@@ -92,10 +93,41 @@ function summary(m) {
     flagged: flags.includes('\\Flagged'),
     size: m.size || 0,
     hasAttachments: hasAttachment(m.bodyStructure),
+    preview: '',
   };
 }
 
 const SUMMARY_QUERY = { uid: true, envelope: true, flags: true, internalDate: true, size: true, bodyStructure: true };
+
+/**
+ * Adds a short text preview to each summary. Best-effort: any failure leaves previews empty.
+ * Uses BODY.PEEK (via ImapFlow bodyParts), so messages are NOT marked as read.
+ */
+async function addPreviews(client, raws, summaries) {
+  try {
+    const groups = new Map();
+    raws.forEach((m, i) => {
+      const info = findTextPart(m.bodyStructure);
+      if (!info) return;
+      if (!groups.has(info.part)) groups.set(info.part, []);
+      groups.get(info.part).push({ uid: m.uid, info, s: summaries[i] });
+    });
+    for (const [part, list] of groups) {
+      const byUid = new Map(list.map((x) => [x.uid, x]));
+      const range = list.map((x) => x.uid).join(',');
+      for await (const msg of client.fetch(range, { uid: true, bodyParts: [part] }, { uid: true })) {
+        const x = byUid.get(msg.uid);
+        const buf = msg.bodyParts?.get(part);
+        if (!x || !buf) continue;
+        let text = decodeBody(buf, x.info.encoding, x.info.charset);
+        if (x.info.type === 'text/html') text = htmlToText(text);
+        x.s.preview = makePreview(text);
+      }
+    }
+  } catch {
+    // Previews are optional.
+  }
+}
 
 async function findSpecial(client, use, fallbacks) {
   const list = await client.list();
@@ -127,6 +159,7 @@ export async function listFolders(acc) {
       delimiter: f.delimiter,
       specialUse: f.specialUse || null,
       subscribed: Boolean(f.subscribed),
+      selectable: !f.flags?.has?.('\\Noselect'),
       messages: f.status?.messages ?? null,
       unseen: f.status?.unseen ?? null,
     }));
@@ -160,8 +193,10 @@ export async function listMessages(acc, { folder = 'INBOX', page = 1, pageSize =
     const end = total - (page - 1) * pageSize;
     if (!total || end < 1) return { total, page, pageSize, messages: [] };
     const start = Math.max(1, end - pageSize + 1);
-    const messages = [];
-    for await (const m of client.fetch(`${start}:${end}`, SUMMARY_QUERY)) messages.push(summary(m));
+    const raws = [];
+    for await (const m of client.fetch(`${start}:${end}`, SUMMARY_QUERY)) raws.push(m);
+    const messages = raws.map(summary);
+    await addPreviews(client, raws, messages);
     messages.reverse();
     return { total, page, pageSize, messages };
   });
@@ -175,8 +210,10 @@ export async function searchMessages(acc, { folder = 'INBOX', query, limit = 100
     );
     if (!uids || !uids.length) return { total: 0, messages: [] };
     const selected = uids.slice(-limit);
-    const messages = [];
-    for await (const m of client.fetch(selected.join(','), SUMMARY_QUERY, { uid: true })) messages.push(summary(m));
+    const raws = [];
+    for await (const m of client.fetch(selected.join(','), SUMMARY_QUERY, { uid: true })) raws.push(m);
+    const messages = raws.map(summary);
+    await addPreviews(client, raws, messages);
     messages.sort((a, b) => new Date(b.date) - new Date(a.date));
     return { total: uids.length, messages };
   });

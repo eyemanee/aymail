@@ -1,6 +1,6 @@
 {
   "name": "aymail-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AyMail Bridge — self-hosted IMAP/SMTP gateway for the AyMail client. Created by Aymane Elbouanani.",
   "author": "Aymane Elbouanani (https://aymane.one)",
   "license": "MIT",
