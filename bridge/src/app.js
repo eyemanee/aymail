@@ -11,7 +11,7 @@ import {
   validateOutgoing,
 } from './validate.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const TLS_ERRORS = new Set([
   'DEPTH_ZERO_SELF_SIGNED_CERT',
@@ -69,6 +69,11 @@ export function createApp({ token, store, allowedOrigins = [], mail = defaultMai
         'Access-Control-Expose-Headers': 'Content-Disposition, X-Original-Content-Type',
         'Access-Control-Max-Age': '600',
       });
+      // Private Network Access: lets an allowed public origin (e.g. GitHub Pages)
+      // reach a Bridge listening on 127.0.0.1 / the local network in Chromium browsers.
+      if (req.get('access-control-request-private-network') === 'true') {
+        res.set('Access-Control-Allow-Private-Network', 'true');
+      }
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
