@@ -1,0 +1,32 @@
+# AyMail Bridge — self-hosted, 24/7, HTTPS via Caddy (automatic Let's Encrypt).
+# Usage: cp .env.example .env && edit .env && docker compose up -d
+services:
+  bridge:
+    image: ghcr.io/eyemanee/aymail-bridge:latest
+    build: ../bridge
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    volumes:
+      - bridge-data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - bridge
+    restart: unless-stopped
+
+volumes:
+  bridge-data:
+  caddy-data:
+  caddy-config:

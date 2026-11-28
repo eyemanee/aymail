@@ -1,0 +1,49 @@
+name: Signaler un bug
+description: Un comportement incorrect dans AyMail
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! **N'incluez jamais de mot de passe, jeton ou contenu d'e-mail privé.**
+        Pour une faille de sécurité, utilisez le signalement privé (voir SECURITY.md).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plateforme
+      options: [Bridge, Web, Windows, Android]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version d'AyMail
+      placeholder: ex. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Fournisseur e-mail
+      placeholder: ex. Infomaniak, Gmail, IMAP personnalisé
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Résultat obtenu (code d'erreur affiché, ex. MAIL_AUTH_FAILED)
+    validations:
+      required: true

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signalement de sécurité (privé)
+    url: https://github.com/eyemanee/aymail/security/advisories/new
+    about: Signalez une vulnérabilité de façon confidentielle.
